@@ -1,0 +1,37 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
+
+# Testing
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Environment variables
+.env
+.env.*
+
+# Project data and generated files
+data/
+models/
+results/
+logs/
+
+# Machine learning model files
+*.pt
+*.pth
+*.onnx
+
+# Jupyter
+.ipynb_checkpoints/
