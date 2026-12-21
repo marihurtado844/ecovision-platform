@@ -1,46 +1,45 @@
+"""Classify one image from the command line.
+
+Examples:
+    python -m scripts.predict sample_images/bottle.jpg
+    python -m scripts.predict photo.jpg --checkpoint models/waste_resnet18.pt --top-k 5
+"""
+
+import argparse
 from pathlib import Path
 
-import torch
 from PIL import Image
-from torchvision.models import ResNet18_Weights, resnet18
+
+from app.model import load_classifier
 
 
-def get_device():
-    """Selecciona automáticamente el mejor dispositivo disponible."""
-    if torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Classify an image with EcoVision.")
+    parser.add_argument("image", type=Path, help="Path to the image file")
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=None,
+        help="Fine-tuned checkpoint from scripts/train.py (default: ImageNet model)",
+    )
+    parser.add_argument("--top-k", type=int, default=3, help="Number of classes to show")
+    return parser.parse_args()
 
 
-# Seleccionamos el dispositivo
-device = get_device()
+def main() -> None:
+    args = parse_args()
+    if not args.image.is_file():
+        raise SystemExit(f"Image not found: {args.image}")
 
-# Cargamos el modelo preentrenado
-weights = ResNet18_Weights.DEFAULT
-model = resnet18(weights=weights)
-model = model.to(device)
-model.eval()
+    classifier = load_classifier(args.checkpoint)
+    predictions = classifier.predict(Image.open(args.image), top_k=args.top_k)
 
-# Cargamos la imagen
-image_path = Path("sample_images/bottle.jpg")
-image = Image.open(image_path).convert("RGB")
+    print(f"Image:  {args.image.name}")
+    print(f"Model:  {classifier.model_name}")
+    print(f"Device: {classifier.device}")
+    for rank, prediction in enumerate(predictions, start=1):
+        print(f"{rank}. {prediction.label:<25} {prediction.confidence * 100:6.2f}%")
 
-# Aplicamos las transformaciones necesarias
-preprocess = weights.transforms()
-input_tensor = preprocess(image).unsqueeze(0).to(device)
 
-# Predicción
-with torch.no_grad():
-    output = model(input_tensor)
-
-probabilities = torch.nn.functional.softmax(output[0], dim=0)
-
-confidence, predicted_class = torch.max(probabilities, 0)
-
-label = weights.meta["categories"][predicted_class.item()]
-
-print("\n----- RESULTADO -----")
-print(f"Imagen: {image_path.name}")
-print(f"Predicción: {label}")
-print(f"Confianza: {confidence.item()*100:.2f}%")
-print(f"Dispositivo: {device}")
+if __name__ == "__main__":
+    main()
